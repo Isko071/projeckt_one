@@ -284,6 +284,7 @@
 /* Подвал сайта (компактный) */
 .footer { margin-top: 32px; padding: 14px 16px 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 .footer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+.footer-made { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
 .footer-brand { font-size: 16px; font-weight: 800; color: var(--ink); text-decoration: none; }
 .footer-links { display: flex; flex-wrap: wrap; gap: 0 16px; }
 .footer-links a { display: inline-flex; align-items: center; min-height: 36px; color: var(--muted); text-decoration: none; }
