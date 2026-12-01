@@ -1,0 +1,84 @@
+/* Токены платформы (--bg, --surface, --ink, --accent и др.) приходят из shared/theme.css; стартовый экран — из shared/start.css.
+   Здесь: арена (цвета для холста — переменные --tk-*), счёт игроков, большая кнопка «Огонь», окна. */
+:root {
+  --tk-floor: oklch(0.86 0.04 75); --tk-floor2: oklch(0.83 0.045 72); --tk-wall: oklch(0.46 0.03 60); --tk-wallTop: oklch(0.56 0.03 65);
+  --tk-crate: oklch(0.68 0.1 60); --tk-crateLine: oklch(0.5 0.09 55); --tk-crateB: oklch(0.74 0.15 85);
+  --tk-bush: oklch(0.62 0.16 140); --tk-bushDark: oklch(0.48 0.13 145); --tk-bullet: oklch(0.25 0.02 260); --tk-tread: oklch(0.32 0.02 260); --tk-barrel: oklch(0.36 0.02 260);
+  --scrim: oklch(0.2 0.02 260 / .45); --focus: oklch(0.55 0.18 260); --danger: oklch(0.55 0.2 27);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --tk-floor: oklch(0.36 0.03 60); --tk-floor2: oklch(0.34 0.03 58); --tk-wall: oklch(0.2 0.02 260); --tk-wallTop: oklch(0.28 0.02 260);
+    --tk-crate: oklch(0.55 0.09 60); --tk-crateLine: oklch(0.38 0.07 55); --tk-crateB: oklch(0.66 0.14 85);
+    --tk-bush: oklch(0.5 0.13 145); --tk-bushDark: oklch(0.38 0.1 150); --tk-bullet: oklch(0.96 0.01 90); --focus: oklch(0.78 0.14 260);
+  }
+}
+:root[data-theme="dark"] {
+  --tk-floor: oklch(0.36 0.03 60); --tk-floor2: oklch(0.34 0.03 58); --tk-wall: oklch(0.2 0.02 260); --tk-wallTop: oklch(0.28 0.02 260);
+  --tk-crate: oklch(0.55 0.09 60); --tk-crateLine: oklch(0.38 0.07 55); --tk-crateB: oklch(0.66 0.14 85);
+  --tk-bush: oklch(0.5 0.13 145); --tk-bushDark: oklch(0.38 0.1 150); --tk-bullet: oklch(0.96 0.01 90); --focus: oklch(0.78 0.14 260);
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+button { font-family: inherit; transition: background-color .2s ease, border-color .2s ease, color .2s ease, transform .12s ease; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.noscript { margin: 0; padding: 12px 16px; background: var(--accent-soft); color: var(--ink); text-align: center; }
+.app { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.screen { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+
+/* Старт */
+.logo-tk { display: flex; gap: 2px; }
+.tk .tread { fill: var(--tk-tread); } .tk .barrel { fill: var(--tk-barrel); } .tk .turret { stroke: rgba(0,0,0,.25); stroke-width: 1; }
+.seg { flex-direction: row; }
+.seg .mode-btn { flex: 1 1 0; min-width: 0; text-align: center; padding-left: 6px; padding-right: 6px; }
+
+/* Партия */
+.game { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 14px; width: 100%; max-width: 760px; margin: 0 auto; flex: 1; min-height: 100dvh; }
+.g-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.g-round { flex: 1; text-align: center; font-weight: 700; font-size: 15px; color: var(--muted); }
+.hud { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+.hud-p { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; align-items: center; column-gap: 6px; row-gap: 3px; padding: 6px 8px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); font-size: 13px; }
+.hud-p.me { border-color: var(--c); }
+.hud-p.out { opacity: .45; }
+.hud-p .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+.hud-p b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hud-p .wins { font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; }
+.hud-p .lives, .hud-p .ammo { display: flex; gap: 3px; }
+.hud-p .lives { grid-column: 1 / 3; }
+.hud-p .lives i { width: 10px; height: 10px; border-radius: 3px; background: var(--line); transform: rotate(45deg); }
+.hud-p .lives i.on { background: oklch(0.62 0.2 25); }
+.hud-p .ammo i { width: 5px; height: 11px; border-radius: 2px; background: var(--line); }
+.hud-p .ammo i.on { background: var(--c); }
+.arena-wrap { position: relative; display: flex; justify-content: center; align-items: center; flex: 1; min-height: 0; }
+#arena { display: block; border-radius: 10px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; box-shadow: 0 6px 20px oklch(0.2 0.03 260 / .25); }
+.flash { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(.9); padding: 10px 18px; border-radius: 14px; background: oklch(0.2 0.02 260 / .72); color: #fff; font-weight: 800; font-size: clamp(18px, 5vw, 26px); text-align: center; pointer-events: none; opacity: 0; transition: opacity .2s ease, transform .2s ease; max-width: 90%; }
+.flash.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.fire { flex: none; height: 78px; border: none; border-radius: 22px; background: var(--accent); color: var(--accent-ink); font-size: 24px; font-weight: 800; letter-spacing: .02em; cursor: pointer;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; box-shadow: 0 5px 0 color-mix(in oklab, var(--accent) 70%, black); }
+.fire.down { transform: translateY(4px); box-shadow: 0 1px 0 color-mix(in oklab, var(--accent) 70%, black); }
+
+/* Кнопки и окна */
+.btn { min-height: 46px; padding: 0 16px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface); color: var(--ink); font-size: 15px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.full { width: 100%; }
+.row { display: flex; gap: 10px; }
+.row .btn { flex: 1 1 0; min-width: 0; }
+.scrim { position: fixed; inset: 0; background: var(--scrim); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 30; }
+.modal { background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 20px; width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 12px; }
+.modal h2 { margin: 0; font-size: 20px; }
+.modal p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.4; }
+.modal.over { text-align: center; }
+.modal.over.win h2 { color: var(--accent); }
+.modal .reward { color: var(--ink); font-weight: 700; font-size: 16px; }
+.rules-modal { max-height: 88vh; overflow: auto; }
+.rv-arena { justify-content: space-around; padding: 6px 0; background: var(--tk-floor); border-radius: 10px; }
+.ex-tank { position: relative; display: inline-flex; align-items: center; }
+.ex-shot { position: absolute; left: 50px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--tk-bullet); }
+.ex-move { position: absolute; left: 62px; top: 50%; transform: translateY(-50%); font-style: normal; font-weight: 800; color: var(--accent); }
+.ex-spin { position: absolute; right: -16px; top: -6px; font-style: normal; font-weight: 800; font-size: 20px; color: var(--accent); }
+.rv-icons { display: flex; gap: 8px; }
+.crate-b { fill: var(--tk-crateB); } .star { fill: #fff; }
+.pk-shield { fill: oklch(0.6 0.15 240); } .pk-bounce { fill: oklch(0.66 0.18 45); } .pk-speed { fill: oklch(0.72 0.17 95); }
+@media (prefers-reduced-motion: reduce) { .flash, .fire { transition: none; } }
