@@ -48,6 +48,10 @@
       titleKey: 'games.blocks.title', descriptionKey: 'games.blocks.description'
     },
     {
+      id: 'tanks', status: 'available', path: 'games/tanks/', cover: 'games/tanks/cover.webp',
+      titleKey: 'games.tanks.title', descriptionKey: 'games.tanks.description'
+    },
+    {
       id: 'next', status: 'soon', path: 'games/next/', cover: 'assets/covers/soon.webp',
       titleKey: 'games.next.title', descriptionKey: 'games.next.description'
     }

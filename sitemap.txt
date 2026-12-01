@@ -5,6 +5,7 @@ https://partejka.pages.dev/games/yahtzee/
 https://partejka.pages.dev/games/minesweeper/
 https://partejka.pages.dev/games/2048/
 https://partejka.pages.dev/games/blocks/
+https://partejka.pages.dev/games/tanks/
 https://partejka.pages.dev/games/blackjack/
 https://partejka.pages.dev/games/poker-simple/
 https://partejka.pages.dev/games/battleship/
