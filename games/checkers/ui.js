@@ -159,7 +159,7 @@ function startHtml() {
     '<div class="field"><div class="field-title">' + esc(tr('start.mode')) + '</div><div class="modes duo">' +
       ['bot', 'online'].map(function (m) { return '<button class="mode-btn" data-act="mode" data-v="' + m + '" aria-pressed="' + (app.mode === m) + '">' + esc(tr('start.' + m)) + '<small>' + esc(tr('start.' + m + 'Sub')) + '</small></button>'; }).join('') + '</div></div>' +
     (app.mode === 'bot' ? '<div class="field"><div class="field-title">' + esc(tr('start.level')) + '</div>' + segHtml('level', ['easy', 'medium', 'expert'], app.level) + '</div>' +
-      '<div class="field"><div class="field-title">' + esc(tr('start.color')) + '</div>' + segHtml('color', ['w', 'b'], app.color) + '</div>' : '') +
+      '<div class="field"><div class="field-title">' + esc(tr('start.color')) + '</div>' + segHtml('color', ['w', 'b', 'r'], app.color) + '</div>' : '') +
     '<div class="start-actions"><button class="btn-play" data-act="play">' + esc(tr('start.play')) + '</button><button class="btn-secondary wide" data-act="rules">' + esc(tr('rules.button')) + '</button></div></div>';
 }
 
@@ -176,7 +176,8 @@ function botController(level, color) {
   function reset() {
     reward = null; paid = false;
     if (W) { W.markPlayed(); W.countPlay('checkers'); }
-    st = C.init([{ id: 'me', name: P.getProfile().name }, { id: 'bot', name: tr('bot.' + level) }], { white: color === 'b' ? 1 : 0 });
+    var mine = color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : color;     // «Случайно» — цвет выпадает заново в каждой партии
+    st = C.init([{ id: 'me', name: P.getProfile().name }, { id: 'bot', name: tr('bot.' + level) }], { white: mine === 'b' ? 1 : 0 });
   }
   function botMove() {
     clearTimeout(timer);
@@ -277,7 +278,7 @@ appEl.addEventListener('click', function (e) {
     case 'closeRules': app.rules = false; render(); break;
     case 'play': startGame(botController(app.level, app.color)); break;
     case 'level': app.level = val === 'expert' || val === 'medium' ? val : 'easy'; render(); break;
-    case 'color': app.color = val === 'b' ? 'b' : 'w'; render(); break;
+    case 'color': app.color = val === 'b' || val === 'r' ? val : 'w'; render(); break;
     case 'mode': app.mode = val === 'online' ? 'online' : 'bot'; render(); break;
     case 'exit': { var v2 = ctrl.view(), untouched = ctrl.bot && v2.turns <= (ctrl.seat === v2.white ? 0 : 1); if (!v2.gameOver && !untouched) { app.confirm = true; render(); } else toMenu(); break; }      // с ботом до своего первого хода выходим без «Сдаться?»
     case 'stay': app.confirm = false; render(); break;

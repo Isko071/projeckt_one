@@ -18,6 +18,7 @@
     'start.color': 'Ваш цвет (белые ходят первыми)',
     'start.color.w': 'Белые',
     'start.color.b': 'Чёрные',
+    'start.color.r': 'Случайно',
     'start.play': 'Играть',
     'rules.button': 'Помощь',
     'bot.easy': 'Бот (лёгкий)',
