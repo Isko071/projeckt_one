@@ -12,9 +12,12 @@
 (function (root) {
   var T = root.Tanks;
   var LEVELS = {
-    easy:   { aim: 0.32, react: 0.45, miss: 0.25, lead: 0, pickups: false, dodge: false, keepAmmo: 0, wander: 0.25 },
-    medium: { aim: 0.2,  react: 0.22, miss: 0.08, lead: 0.5, pickups: true, dodge: false, keepAmmo: 0, wander: 0.08 },
-    expert: { aim: 0.12, react: 0.08, miss: 0, lead: 1, pickups: true, dodge: true, keepAmmo: 1, wander: 0 }
+    // aim — допуск прицела, рад; react — пауза после выстрела, с; miss — разброс; lead — упреждение (доля);
+    // dodge — вероятность увернуться от летящего снаряда; flip — с какого запаса патронов бот «переворачивает» вращение
+    // коротким нажатием, если цель сзади по ходу вращения; crates — стреляет по ящикам со звездой, когда соперников не видно
+    easy:   { aim: 0.26, react: 0.3, miss: 0.18, lead: 0.3, pickups: false, dodge: 0, flip: 9, crates: false, keepAmmo: 0, wander: 0.2, near: 6 },
+    medium: { aim: 0.16, react: 0.12, miss: 0.05, lead: 0.8, pickups: true, dodge: 0.5, flip: 4, crates: true, keepAmmo: 0, wander: 0.04, near: 6 },
+    expert: { aim: 0.1, react: 0.04, miss: 0, lead: 1, pickups: true, dodge: 1, flip: 3, crates: true, keepAmmo: 1, wander: 0, near: 7 }
   };
 
   function angDiff(a, b) { var d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
@@ -63,7 +66,7 @@
       var b = st.bullets[i];
       if (b.owner === me.id && b.age < 0.3) continue;
       var rx = me.x - b.x, ry = me.y - b.y, v2 = b.vx * b.vx + b.vy * b.vy, tt = (rx * b.vx + ry * b.vy) / v2;
-      if (tt < 0 || tt > 0.55) continue;
+      if (tt < 0 || tt > 0.7) continue;
       var px = b.x + b.vx * tt - me.x, py = b.y + b.vy * tt - me.y;
       if (px * px + py * py < Math.pow(T.C.TANK_R + 0.25, 2)) return b;
     }
@@ -91,9 +94,10 @@
       // Сложный: в танк летит снаряд — уезжаем, если смотрим поперёк его полёта
       if (L.dodge) {
         var b = threat(st, me);
-        if (b) {
+        if (b && b.id !== brain.dodged) {
+          brain.dodged = b.id;                                       // решаем один раз на снаряд
           var across = Math.abs(Math.sin(angDiff(me.angle, Math.atan2(b.vy, b.vx))));
-          if (across > 0.6) { brain.holdLeft = 0.3; brain.lastX = me.x; brain.lastY = me.y; return true; }
+          if (across > 0.45 && rnd() < L.dodge) { brain.holdLeft = 0.32; brain.lastX = me.x; brain.lastY = me.y; return true; }
         }
       }
 
@@ -112,6 +116,9 @@
           tx += Math.cos(target.angle) * v * fly * L.lead; ty += Math.sin(target.angle) * v * fly * L.lead;
         }
         var want = Math.atan2(ty - me.y, tx - me.x) + brain.aimJitter;
+        // Сколько ещё крутиться до цели в нынешнюю сторону; если цель «за спиной» — короткое нажатие разворачивает вращение
+        var ahead = angDiff(want, me.angle) * me.spinDir; if (ahead < 0) ahead += 2 * Math.PI;
+        if (ahead > Math.PI + 0.5 && me.ammo >= L.flip) { brain.holdLeft = 0.04; brain.wait = 0.05; return true; }
         if (Math.abs(angDiff(me.angle, want)) < L.aim) {
           brain.aimJitter = (rnd() - 0.5) * 2 * L.miss;
           brain.wait = L.react * (0.6 + rnd() * 0.8);
@@ -119,6 +126,19 @@
           return true;
         }
         if (seen.length && dist(target) < 4) return false;          // соперник рядом и виден — ждём, пока повернёмся к нему
+      }
+
+      // Соперников не видно: стреляем по видимому ящику со звездой — из него выпадет бонус
+      if (L.crates && !seen.length && me.ammo > 2 && me.fireGap <= 0) {
+        for (var cy = Math.max(0, Math.floor(me.y) - 5); cy <= Math.min(st.h - 1, Math.floor(me.y) + 5); cy++) {
+          for (var cx = Math.max(0, Math.floor(me.x) - 5); cx <= Math.min(st.w - 1, Math.floor(me.x) + 5); cx++) {
+            if (T.cell(st, cx, cy) !== 'b') continue;
+            var ca = Math.atan2(cy + 0.5 - me.y, cx + 0.5 - me.x), cd = Math.hypot(cx + 0.5 - me.x, cy + 0.5 - me.y);
+            if (Math.abs(angDiff(me.angle, ca)) < 0.12 && clear(st, me.x, me.y, me.x + Math.cos(ca) * (cd - 0.75), me.y + Math.sin(ca) * (cd - 0.75))) {
+              brain.wait = 0.2; brain.holdLeft = 0.04; return true;
+            }
+          }
+        }
       }
 
       // Лёгкий иногда просто катается
@@ -130,7 +150,7 @@
         var p = st.pickups.slice().sort(function (a, c) { return Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(c.x - me.x, c.y - me.y); })[0];
         if (Math.hypot(p.x - me.x, p.y - me.y) < dist(target)) goal = p;
       }
-      if (goal === target && seen.indexOf(target) >= 0 && dist(target) < 6) return false;   // видим — не лезем вплотную, ждём выстрела
+      if (goal === target && seen.indexOf(target) >= 0 && dist(target) < L.near) return false;   // видим — не лезем вплотную, ждём выстрела
       var step = nextCell(st, me, goal) || goal;
       var dir = Math.atan2(step.y - me.y, step.x - me.x);
       if (Math.abs(angDiff(me.angle, dir)) < 0.18 && (me.ammo === 0 || me.ammo > L.keepAmmo)) {     // нажатие тратит патрон; без патронов можно ехать спокойно

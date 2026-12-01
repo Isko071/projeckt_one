@@ -60,3 +60,13 @@ test('сложный бот видит летящий в него снаряд',
   st.bullets[0].vx = C.BULLET_SPEED;
   assert.equal(B.threat(st, st.tanks[0]), null, 'летит в другую сторону');
 });
+
+test('цель за спиной по ходу вращения: сильный бот коротким нажатием разворачивает вращение', () => {
+  const st = T.create({ players: 2, seed: 1, map: ['#########', '#.......#', '#...1...#', '#.......#', '#...2...#', '#########'] });
+  const me = st.tanks[0]; me.spinDir = 1;
+  // цель снизу (угол π/2); танк смотрит чуть правее вниз — по ходу вращения до цели почти полный круг
+  me.angle = Math.PI / 2 + 0.6;
+  assert.equal(B.create('expert').press(st, 0, C.TICK, () => 0.5), true);
+  me.ammo = 1;
+  assert.equal(B.create('expert').press(st, 0, C.TICK, () => 0.5), false, 'последние патроны бережёт');
+});
