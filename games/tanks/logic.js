@@ -13,7 +13,7 @@
 //   Tanks.create({ players: 2..6, map, target, seed }) → состояние партии (map — номер карты или карта строками)
 //   Tanks.step(state, inputs, dt) → события шага; inputs — { [номер танка]: true/false } (зажата ли кнопка)
 //   2–4 игрока — арены 15×15 (MAPS), 5–6 — большие 21×21 (BIG_MAPS).
-//   Партия: раунды до одного уцелевшего танка; победитель раунда получает очко; кто первым набрал target — выиграл.
+//   Партия: раунды до одного уцелевшего танка; победитель раунда получает очко; кто первым набрал target (по умолчанию 3) — выиграл.
 (function (root) {
   var C = {
     TICK: 1 / 30,             // шаг движка, с (большой dt дробится на такие шаги)
@@ -242,7 +242,7 @@
     opts = opts || {};
     var n = Math.max(2, Math.min(6, opts.players | 0 || 2));
     var st = {
-      seed: (opts.seed >>> 0) || 1, target: opts.target || 5, round: 1, time: 0, nextId: 1,
+      seed: (opts.seed >>> 0) || 1, target: opts.target || 3, round: 1, time: 0, nextId: 1,
       big: n > 4, mapIndex: typeof opts.map === 'number' ? opts.map : 0, customMap: Array.isArray(opts.map) ? opts.map : null,
       tanks: [], over: false, winner: -1
     };

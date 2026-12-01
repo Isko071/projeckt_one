@@ -196,3 +196,7 @@ test('5–6 игроков: большие арены 21×21 с шестью м�
   assert.equal(T.create({ players: 4 }).w, 15);
   assert.equal(T.create({ players: 9 }).tanks.length, 6, 'больше шести нельзя');
 });
+
+test('партия по умолчанию — до 3 побед', () => {
+  assert.equal(T.create({ players: 2 }).target, 3);
+});

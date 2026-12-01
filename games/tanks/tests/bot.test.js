@@ -60,3 +60,30 @@ test('сложный бот видит летящий в него снаряд',
   st.bullets[0].vx = C.BULLET_SPEED;
   assert.equal(B.threat(st, st.tanks[0]), null, 'летит в другую сторону');
 });
+
+test('цель за спиной по ходу вращения: сильный бот коротким нажатием разворачивает вращение', () => {
+  const st = T.create({ players: 2, seed: 1, map: ['#########', '#.......#', '#...1...#', '#.......#', '#...2...#', '#########'] });
+  const me = st.tanks[0]; me.spinDir = 1;
+  // цель снизу (угол π/2); танк смотрит чуть правее вниз — по ходу вращения до цели почти полный круг
+  me.angle = Math.PI / 2 + 0.6;
+  assert.equal(B.create('expert').press(st, 0, C.TICK, () => 0.5), true);
+  me.ammo = 1;
+  assert.equal(B.create('expert').press(st, 0, C.TICK, () => 0.5), false, 'последние патроны бережёт');
+});
+
+test('характеры: злой стреляет очередью, осторожный — по одной и отъезжает от близкого соперника', () => {
+  assert.deepEqual(Object.keys(B.CHARS).sort(), ['angry', 'cautious', 'normal']);
+  const shots = (ch) => {
+    const st = T.create({ players: 2, seed: 1, map: ['#########', '#1.....2#', '#########'] });
+    st.tanks.forEach((t) => { t.spinDir = 0; t.safe = 99; }); st.tanks[0].angle = 0; st.tanks[1].angle = Math.PI / 2;
+    const b = B.create('expert', ch); let n = 0;
+    for (let i = 0; i < 12; i++) n += T.step(st, { 0: b.press(st, 0, C.TICK, () => 0.5) }, C.TICK).filter((e) => e.type === 'fire' && e.tank === 0).length;
+    return n;
+  };
+  assert.ok(shots('angry') >= 2, 'очередь');
+  assert.equal(shots('cautious'), 1);
+  // осторожный: соперник в двух клетках, танк смотрит прочь — жмёт (отъезжает)
+  const st = T.create({ players: 2, seed: 1, map: ['#########', '#...12..#', '#########'] });
+  st.tanks[0].angle = Math.PI;
+  assert.equal(B.create('expert', 'cautious').press(st, 0, C.TICK, () => 0.5), true);
+});
