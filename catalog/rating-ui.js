@@ -49,6 +49,21 @@
     sec.appendChild(ol);
     return sec;
   }
+  // Карточка уровня «Сапёра»: заголовок и всегда SECTION строк; пустые места — серая заготовка «—»
+  function cardEl(title, rows, me, value) {
+    var card = document.createElement('section'), h = document.createElement('h3'), ol = document.createElement('ol');
+    card.className = 'rating-card'; h.textContent = title; ol.className = 'rating-list short';
+    for (var i = 0; i < SECTION; i++) {
+      if (rows[i]) { ol.appendChild(rowEl(rows[i], i, me, value(rows[i]))); continue; }
+      var li = document.createElement('li'), place = document.createElement('span'), av = document.createElement('span'), nm = document.createElement('span'), val = document.createElement('b');
+      li.className = 'rating-row ghost'; place.className = 'rk'; place.textContent = String(i + 1);
+      av.className = 'av'; nm.className = 'nm'; nm.textContent = '—'; val.className = 'bal';
+      [place, av, nm, val].forEach(function (x) { li.appendChild(x); });
+      ol.appendChild(li);
+    }
+    card.appendChild(h); card.appendChild(ol);
+    return card;
+  }
   function load() {
     var st = Cloud.getState(), my = ++token, mine = tab;
     if (!st.user) { note(t('rating.signin')); return; }
@@ -75,8 +90,15 @@
         return;
       }
       var sub = document.createElement('p'); sub.className = 'rating-sub'; sub.textContent = t(mine === 'wins' ? 'rating.wins.sub' : 'rating.fast.sub'); body.appendChild(sub);
-      if (mine === 'wins') data.forEach(function (rows, i) { body.appendChild(sectionEl(t('games.' + WIN_GAMES[i] + '.title'), rows, uid, function (r) { return String(r.wins); })); });
-      else data.forEach(function (rows, i) { body.appendChild(sectionEl(t('rating.fast.' + LEVELS[i]), rows, uid, function (r) { return mmss(r.time); })); });
+      var cols = document.createElement('div');
+      if (mine === 'wins') {                                    // победы: разделы по играм в две колонки, раскрываются по нажатию
+        cols.className = 'rating-cols';
+        data.forEach(function (rows, i) { cols.appendChild(sectionEl(t('games.' + WIN_GAMES[i] + '.title'), rows, uid, function (r) { return String(r.wins); })); });
+      } else {                                                  // «Сапёр»: три уровня в ряд, у каждого всегда пять строк (пустые — заготовкой)
+        cols.className = 'rating-cols3';
+        data.forEach(function (rows, i) { cols.appendChild(cardEl(t('rating.fast.' + LEVELS[i]), rows, uid, function (r) { return mmss(r.time); })); });
+      }
+      body.appendChild(cols);
   }
   function openDialog() { dialog.showModal(); tabsRender(); load(); }
   function closeDialog() { token++; if (dialog.open) dialog.close(); }
