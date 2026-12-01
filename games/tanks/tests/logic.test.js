@@ -66,20 +66,27 @@ test('нажатие — выстрел: патрон тратится, при �
   assert.equal(t3.ammo, C.AMMO);
 });
 
-test('снаряд отскакивает от стены один раз, второй удар — исчезает; с бонусом «рикошет» — три раза', () => {
+test('обычный снаряд не отскакивает: ударился в стену — исчез; с бонусом «рикошет» отскакивает три раза', () => {
   const st = fresh(['#######', '#1....#', '#.....#', '#.....#', '#....2#', '#######']);
   st.tanks.forEach((t) => { t.spinDir = 0; t.safe = 99; });
-  const b = { id: 9, owner: 0, x: 3, y: 2.5, vx: -C.BULLET_SPEED, vy: 0, bounces: 1, life: 4, age: 1 };
-  st.bullets.push(b);
-  const e2 = run(st, {}, 0.4);
-  assert.equal(e2.filter((e) => e.type === 'bounce').length, 1);
-  assert.ok(b.vx > 0, 'полетел обратно');
-  const e3 = run(st, {}, 1);
-  assert.equal(e3.filter((e) => e.type === 'pop').length, 1);
+  const t = st.tanks[0]; t.angle = 0; t.x = 2.5; t.y = 2.5;
+  run(st, { 0: true }, 0.03); run(st, {}, 0.01);
+  const b = st.bullets[0]; t.y = 1.5;                                        // танк уводим с пути снаряда
+  assert.equal(b.bounces, 0);
+  b.x = 3; b.y = 2.5; b.vx = -C.BULLET_SPEED; b.vy = 0;
+  const e1 = run(st, {}, 0.5);
+  assert.equal(e1.filter((e) => e.type === 'bounce').length, 0);
+  assert.equal(e1.filter((e) => e.type === 'pop').length, 1);
   assert.equal(st.bullets.length, 0);
-  const t = st.tanks[0]; t.buffs.bounce = 5; t.angle = 0;
-  run(st, { 0: true }, 0.03);
-  assert.equal(st.bullets[0].bounces, C.BOUNCE_BUFF);
+  // с бонусом: три отскока, четвёртый удар — исчезает
+  t.buffs.bounce = 50; t.fireGap = 0; t.held = false; t.angle = 0; t.y = 2.5;
+  run(st, { 0: true }, 0.03); run(st, {}, 0.01);
+  const r = st.bullets[0]; t.y = 1.5;
+  assert.equal(r.bounces, C.BOUNCE_BUFF);
+  r.x = 3; r.y = 2.5; r.vx = -C.BULLET_SPEED; r.vy = 0;
+  const e2 = run(st, {}, 3.5);
+  assert.equal(e2.filter((e) => e.type === 'bounce').length, C.BOUNCE_BUFF);
+  assert.equal(st.bullets.length, 0);
 });
 
 test('ящик разбивается со второго попадания; из ящика с бонусом выпадает бонус, его надо подобрать', () => {
@@ -125,7 +132,7 @@ test('две жизни: первое попадание снимает жизн
   assert.equal(b.alive, false);
 });
 
-test('своя пуля после отскока попадает в себя', () => {
+test('своя пуля после отскока (с рикошетом) попадает в себя', () => {
   const st = fresh(['#####', '#1..#', '#...#', '#..2#', '#####']), t = st.tanks[0];
   t.spinDir = 0; st.tanks[1].spinDir = 0; t.x = 2.5; t.y = 1.5;
   st.bullets.push({ id: 5, owner: 0, x: 2.5, y: 2.6, vx: 0, vy: C.BULLET_SPEED, bounces: 1, life: 3, age: 1 });
