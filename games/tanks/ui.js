@@ -58,7 +58,7 @@ function rulesHtml() {
     '<div class="rv-card"><div class="rv-flow rv-arena"><span class="ex-tank">' + tankSvg(COLORS[0], 0, 48) + '<i class="ex-shot"></i><i class="ex-move">➜</i></span>' +
       '<span class="ex-tank">' + tankSvg(COLORS[1], 150, 48) + '<i class="ex-spin">↻</i></span></div><p>' + esc(tr('rules.v.ex')) + '</p></div>' +
     '<div class="rv-card"><div class="rv-head"><span class="rv-icons">' + star + pickupSvg('shield') + pickupSvg('bounce') + pickupSvg('speed') + '</span></div><p>' + esc(tr('rules.v.crates')) + '</p></div>' +
-    '<ul class="rv-notes"><li>' + esc(tr('rules.v.buffs')) + '</li><li>' + esc(tr('rules.v.lives')) + '</li><li>' + esc(tr('rules.v.win')) + '</li></ul></div>' +
+    '<ul class="rv-notes"><li>' + esc(tr('rules.v.buffs')) + '</li><li>' + esc(tr('rules.v.lives')) + '</li><li>' + esc(tr('rules.v.chars')) + '</li><li>' + esc(tr('rules.v.win')) + '</li></ul></div>' +
     '<button class="btn primary full" data-act="closeRules">' + esc(tr('rules.close')) + '</button></div></div>';
 }
 function pickupSvg(kind) {
@@ -73,7 +73,10 @@ function newGame() {
   var n = app.players, list = n > 4 ? T.BIG_MAPS : T.MAPS;
   var st = T.create({ players: n, seed: (Math.random() * 4294967295) >>> 0, map: Math.floor(Math.random() * list.length) });
   var g = { st: st, level: app.level, brains: [], hold: false, fx: [], reward: null, paid: false, shownOver: false, flash: { text: tr('round', { n: 1 }), t: 1.2 }, hud: '' };
-  for (var i = 1; i < n; i++) g.brains[i] = B.create(app.level);
+  // Характеры ботов по кругу (в случайном порядке): обычный, осторожный, злой
+  var chars = ['normal', 'cautious', 'angry'].sort(function () { return Math.random() - 0.5; });
+  g.chars = [];
+  for (var i = 1; i < n; i++) { g.chars[i] = chars[(i - 1) % 3]; g.brains[i] = B.create(app.level, g.chars[i]); }
   if (W) { W.markPlayed(); W.countPlay('tanks'); }
   return g;
 }
@@ -98,7 +101,7 @@ function hudHtml(g) {
     var ammo = '', lives = '';
     for (var a = 0; a < T.C.AMMO; a++) ammo += '<i class="' + (a < t.ammo ? 'on' : '') + '"></i>';
     for (var l = 0; l < T.C.LIVES; l++) lives += '<i class="' + (t.alive && l < t.lives ? 'on' : '') + '"></i>';
-    return '<div class="hud-p' + (t.alive ? '' : ' out') + (t.id === 0 ? ' me' : '') + '" style="--c:' + COLORS[t.id] + '"><span class="dot"></span><b>' + esc(tankName(t.id)) + '</b><span class="wins">' + t.score + '</span>' +
+    return '<div class="hud-p' + (t.alive ? '' : ' out') + (t.id === 0 ? ' me' : '') + '" style="--c:' + COLORS[t.id] + '"><span class="dot"></span><b>' + esc(tankName(t.id)) + (t.id && g.chars ? ' <small>' + esc(tr('char.' + g.chars[t.id])) + '</small>' : '') + '</b><span class="wins">' + t.score + '</span>' +
       '<span class="lives" aria-label="' + esc(tr('lives', { n: t.alive ? t.lives : 0 })) + '">' + lives + '</span><span class="ammo" aria-label="' + esc(tr('ammo', { n: t.ammo })) + '">' + ammo + '</span></div>';
   }).join('');
 }
