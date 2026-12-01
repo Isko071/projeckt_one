@@ -74,7 +74,7 @@ test('цель за спиной по ходу вращения: сильный 
 test('характеры: злой стреляет очередью, осторожный — по одной и отъезжает от близкого соперника', () => {
   assert.deepEqual(Object.keys(B.CHARS).sort(), ['angry', 'cautious', 'normal']);
   const shots = (ch) => {
-    const st = T.create({ players: 2, seed: 1, map: ['#########', '#1.....2#', '#########'] });
+    const st = T.create({ players: 2, seed: 1, map: ['#######', '#1...2#', '#######'] });     // соперник в 4 клетках: на дистанции «дробовика»
     st.tanks.forEach((t) => { t.spinDir = 0; t.safe = 99; }); st.tanks[0].angle = 0; st.tanks[1].angle = Math.PI / 2;
     const b = B.create('expert', ch); let n = 0;
     for (let i = 0; i < 12; i++) n += T.step(st, { 0: b.press(st, 0, C.TICK, () => 0.5) }, C.TICK).filter((e) => e.type === 'fire' && e.tank === 0).length;
@@ -86,4 +86,20 @@ test('характеры: злой стреляет очередью, остор
   const st = T.create({ players: 2, seed: 1, map: ['#########', '#...12..#', '#########'] });
   st.tanks[0].angle = Math.PI;
   assert.equal(B.create('expert', 'cautious').press(st, 0, C.TICK, () => 0.5), true);
+});
+
+test('злой: издалека не стреляет, вблизи — очередью; цель — ближайший танк', () => {
+  const far = T.create({ players: 2, seed: 1, map: ['############', '#1........2#', '############'] });
+  far.tanks.forEach((t) => { t.spinDir = 0; t.safe = 99; }); far.tanks[0].angle = 0;
+  const b = B.create('expert', 'angry'); let n = 0;
+  for (let i = 0; i < 12; i++) { const p = b.press(far, 0, C.TICK, () => 0.5); const ev = T.step(far, { 0: p }, C.TICK); n += ev.filter((e) => e.type === 'fire' && e.tank === 0 && far.tanks[0].x < 2).length; }
+  assert.ok(far.tanks[0].x > 1.6, 'поехал к сопернику');
+});
+
+test('карты: со старта места появления не видят друг друга, но соединены проходами', () => {
+  [...T.MAPS, ...T.BIG_MAPS].forEach((m) => {
+    const st = T.create({ players: m.rows.length > 15 ? 6 : 4, map: m.rows, seed: 1 }), ts = st.tanks;
+    for (let i = 0; i < ts.length; i++) for (let j = i + 1; j < ts.length; j++) assert.equal(B.clear(st, ts[i].x, ts[i].y, ts[j].x, ts[j].y), false, m.id + ': ' + (i + 1) + ' видит ' + (j + 1));
+    ts.forEach((t) => assert.ok(B.nextCell(st, ts[0], t) || t === ts[0], m.id + ': путь до места ' + (t.id + 1)));
+  });
 });

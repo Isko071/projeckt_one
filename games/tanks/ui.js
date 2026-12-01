@@ -73,8 +73,8 @@ function newGame() {
   var n = app.players, list = n > 4 ? T.BIG_MAPS : T.MAPS;
   var st = T.create({ players: n, seed: (Math.random() * 4294967295) >>> 0, map: Math.floor(Math.random() * list.length) });
   var g = { st: st, level: app.level, brains: [], hold: false, fx: [], reward: null, paid: false, shownOver: false, flash: { text: tr('round', { n: 1 }), t: 1.2 }, hud: '' };
-  // Характер каждого бота выпадает случайно: обычный, осторожный или злой (могут и совпасть)
-  var chars = ['normal', 'cautious', 'angry'];
+  // Характер каждого бота выпадает случайно (могут и совпасть)
+  var chars = ['angry', 'angry', 'normal', 'cautious'];          // злой выпадает чаще: 50 %, обычный и осторожный — по 25 %
   g.chars = [];
   for (var i = 1; i < n; i++) { g.chars[i] = chars[Math.floor(Math.random() * chars.length)]; g.brains[i] = B.create(app.level, g.chars[i]); }
   if (W) { W.markPlayed(); W.countPlay('tanks'); }
@@ -94,7 +94,8 @@ function gameHtml() {
     '<div class="top-actions"><button class="theme-btn" data-act="rules" aria-label="' + esc(tr('rules.button')) + '">?</button>' + themeButtonHtml() + '</div></div>' +
     '<div class="hud" id="hud"></div>' +
     '<div class="arena-wrap" id="arena-wrap"><canvas id="arena" role="img" aria-label="' + esc(tr('arena')) + '"></canvas><div class="flash" id="flash" aria-live="polite"></div></div>' +
-    '<button class="fire" id="fire" aria-label="' + esc(tr('fireHint')) + '"><span>' + esc(tr('fire')) + '</span></button></div>';
+    '<button class="fire" id="fire" aria-label="' + esc(tr('fireHint')) + '"><span>' + esc(tr('fire')) + '</span></button>' +
+    '<button class="fire skip" id="skip" data-act="skip" hidden>' + esc(tr('skip')) + '</button></div>';
 }
 function hudHtml(g) {
   return g.st.tanks.map(function (t) {
@@ -241,6 +242,9 @@ function updateHud() {
   if (rd) { var txt = tr('round', { n: st.round }) + ' · ' + tr('score', { n: st.target }); if (rd.textContent !== txt) rd.textContent = txt; }
   var fl = document.getElementById('flash');
   if (fl) { var show = g.flash && g.flash.t > 0 ? g.flash.text : ''; if (fl.textContent !== show) fl.textContent = show; fl.classList.toggle('on', !!show); }
+  // Ваш танк выбыл, а боты ещё воюют: вместо «Огня» — «Пропустить раунд»
+  var out = !st.tanks[0].alive && st.phase === 'play' && !st.over, fb = document.getElementById('fire'), sb = document.getElementById('skip');
+  if (fb && sb && sb.hidden === out) { sb.hidden = !out; fb.hidden = out; }
 }
 function onEvents(ev) {
   var g = app.game;
@@ -288,6 +292,20 @@ document.addEventListener('keyup', function (e) { if (e.code === 'Space' || e.ke
 window.addEventListener('blur', function () { setHold(false); });
 window.addEventListener('resize', function () { if (app.screen === 'game' && app.game) { fitArena(); draw(); } });
 
+// Пропуск раунда: бой ботов доигрывается мгновенно, теми же ботами и тем же движком (итог честный)
+function skipRound() {
+  var g = app.game; if (!g || g.st.phase !== 'play' || g.st.tanks[0].alive) return;
+  var dt = T.C.TICK, ev = [];
+  for (var k = 0; k < 9000 && g.st.phase === 'play'; k++) {                     // не больше 5 минут игрового времени
+    var inputs = { 0: false };
+    for (var i = 1; i < g.st.tanks.length; i++) inputs[i] = g.brains[i].press(g.st, i, dt, Math.random);
+    ev = ev.concat(T.step(g.st, inputs, dt).filter(function (e) { return e.type === 'roundEnd' || e.type === 'over'; }));
+  }
+  g.fx = [];
+  onEvents(ev);
+  updateHud(); draw();
+}
+
 // ===== Кнопки =====
 function toMenu() { app.game = null; app.screen = 'start'; app.confirm = false; render(); }
 appEl.addEventListener('click', function (e) {
@@ -305,6 +323,7 @@ appEl.addEventListener('click', function (e) {
     case 'stay': app.confirm = false; render(); break;
     case 'menu': toMenu(); break;
     case 'again': app.game = newGame(); render(); break;
+    case 'skip': skipRound(); break;
   }
 });
 window.PlatformTheme.onChange(function () { render(); });
