@@ -153,7 +153,6 @@ root.LOCALES.ru = {
   'admin.ago.hour': '{n} ч назад',
   'admin.ago.day': '{n} дн назад',
   'footer.feedback': 'Обратная связь',
-  'footer.telegram': 'Написать в Telegram',
   'footer.games': 'Все игры',
   'footer.telegramLabel': 'Написать в Telegram: ошибки, идеи, новые игры',
   'footer.stats': 'Считаем обезличенную статистику посещений.',
