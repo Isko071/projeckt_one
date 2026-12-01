@@ -24,11 +24,11 @@
   // Характеры: как бот воюет (уровень отвечает за меткость и скорость реакции)
   //   normal   — обычный: держит среднюю дистанцию, стреляет по одной;
   //   cautious — осторожный: держится далеко, бьёт по одной пуле прицельно, отъезжает, если соперник близко, бережёт патроны;
-  //   angry    — злой: всё время едет на соперника и стреляет очередями.
+  //   angry    — злой («дробовик»): всё время едет к ближайшему танку, даже невидимому, и стреляет очередью только вблизи (range клеток).
   var CHARS = {
     normal:   { near: 0, burst: 1, keep: 0, retreat: 0, chase: false, react: 1, aim: 1, turn: 0.18, drive: 0.9 },
     cautious: { near: 9, burst: 1, keep: 2, retreat: 4.5, chase: false, react: 1.8, aim: 0.7, turn: 0.14, drive: 0.6, gap: 0.7 },
-    angry:    { near: 0, burst: 3, keep: 0, retreat: 0, chase: true, react: 0.6, aim: 1.4, turn: 0.45, drive: 1.3 }
+    angry:    { near: 0, burst: 3, keep: 0, retreat: 0, chase: true, react: 0.6, aim: 1.4, turn: 0.45, drive: 1.3, range: 5 }
   };
 
   function angDiff(a, b) { var d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
@@ -129,11 +129,11 @@
       if (!foes.length) return false;
       var seen = foes.filter(function (t) { return visible(st, me, t); });
       var dist = function (t) { return Math.hypot(t.x - me.x, t.y - me.y); };
-      var target = (seen.length ? seen : foes).slice().sort(function (a, c) { return dist(a) - dist(c); })[0];
+      var target = (K.chase ? foes : (seen.length ? seen : foes)).slice().sort(function (a, c) { return dist(a) - dist(c); })[0];     // злой — всегда ближайший
 
 
       // Стрельба: видим и смотрим на него (сложный — с упреждением)
-      if (seen.indexOf(target) >= 0 && me.ammo > L.keepAmmo && me.fireGap <= 0) {
+      if (seen.indexOf(target) >= 0 && me.ammo > L.keepAmmo && me.fireGap <= 0 && !(K.range && dist(target) > K.range)) {
         var tx = target.x, ty = target.y;
         if (L.lead && target.held) {
           var v = T.C.SPEED * (target.buffs.speed > 0 ? T.C.SPEED_MUL : 1), fly = dist(target) / T.C.BULLET_SPEED;

@@ -57,6 +57,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline
 .flash.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .fire { flex: none; height: 78px; border: none; border-radius: 22px; background: var(--accent); color: var(--accent-ink); font-size: 24px; font-weight: 800; letter-spacing: .02em; cursor: pointer;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; box-shadow: 0 5px 0 color-mix(in oklab, var(--accent) 70%, black); }
+.fire.skip { background: var(--surface); color: var(--ink); border: 2px solid var(--line); font-size: 20px; box-shadow: 0 5px 0 var(--line); }
+.fire[hidden] { display: none; }
 .fire.down { transform: translateY(4px); box-shadow: 0 1px 0 color-mix(in oklab, var(--accent) 70%, black); }
 
 /* Кнопки и окна */
