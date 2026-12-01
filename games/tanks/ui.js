@@ -73,10 +73,10 @@ function newGame() {
   var n = app.players, list = n > 4 ? T.BIG_MAPS : T.MAPS;
   var st = T.create({ players: n, seed: (Math.random() * 4294967295) >>> 0, map: Math.floor(Math.random() * list.length) });
   var g = { st: st, level: app.level, brains: [], hold: false, fx: [], reward: null, paid: false, shownOver: false, flash: { text: tr('round', { n: 1 }), t: 1.2 }, hud: '' };
-  // Характеры ботов по кругу (в случайном порядке): обычный, осторожный, злой
-  var chars = ['normal', 'cautious', 'angry'].sort(function () { return Math.random() - 0.5; });
+  // Характер каждого бота выпадает случайно: обычный, осторожный или злой (могут и совпасть)
+  var chars = ['normal', 'cautious', 'angry'];
   g.chars = [];
-  for (var i = 1; i < n; i++) { g.chars[i] = chars[(i - 1) % 3]; g.brains[i] = B.create(app.level, g.chars[i]); }
+  for (var i = 1; i < n; i++) { g.chars[i] = chars[Math.floor(Math.random() * chars.length)]; g.brains[i] = B.create(app.level, g.chars[i]); }
   if (W) { W.markPlayed(); W.countPlay('tanks'); }
   return g;
 }
