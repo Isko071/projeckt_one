@@ -67,9 +67,64 @@
     st.visLoading = true; if (!silent) { st.visError = null; render(); }
     Cloud.getToken().then(function (tk) { return window.fetch(base + '/admin/visits', { headers: { 'Authorization': 'Bearer ' + tk }, cache: 'no-store' }); })
       .then(function (res) { if (res.status === 401 || res.status === 403) throw new Error('denied'); if (!res.ok) throw new Error('http'); return res.json(); })
-      .then(function (d) { st.vis = d; st.visError = null; st.visLoading = false; if (st.tab === 'visitors') render(); },
-        function (e) { st.visLoading = false; st.visError = e && e.message === 'denied' ? 'denied' : 'network'; if (st.tab === 'visitors') render(); });
+      .then(function (d) { st.vis = d; st.visError = null; st.visLoading = false; if (visTab()) render(); },
+        function (e) { st.visLoading = false; st.visError = e && e.message === 'denied' ? 'denied' : 'network'; if (visTab()) render(); });
   }
+  function visTab() { return st.tab === 'visitors' || st.tab === 'guests'; }
+
+  // ---------- Вкладка «Гости»: статистика, которую присылают браузеры гостей (партии, победы, рекорды) ----------
+  // Победы в кошельке записаны по источникам («checkers-easy», «tanks-medium»…): победы игры — сумма по её источникам
+  function winsOf(s, g) { var n = 0; Object.keys((s && s.w) || {}).forEach(function (k) { if (k === g || k.indexOf(g + '-') === 0) n += s.w[k]; }); return n; }
+  function playsOf(s, g) { return (s && s.p && s.p[g]) || 0; }
+  function guestList() { return (st.vis.devices || []).filter(function (x) { return !x.uid && (x.st || Object.keys(x.pt || {}).length); }); }
+  function timeOf(x, g) { return (x.pt && x.pt[g]) || 0; }
+  function durSec(sec) {                                           // время в играх: «2 ч 15 мин», «35 мин», «40 с»
+    sec = Math.round(sec || 0);
+    if (sec < 60) return tr('admin.t.s', { n: sec });
+    var m = Math.floor(sec / 60), h = Math.floor(m / 60);
+    return h ? tr('admin.t.hm', { h: h, m: m % 60 }) : tr('admin.t.m', { n: m });
+  }
+  function guestName(x) { return tr('admin.vis.guest') + ' #' + x.d.slice(0, 6); }
+  function guestsHtml() {
+    var list = guestList(), total = {}, sum = 0, time = {}, tsum = 0;
+    list.forEach(function (x) { L.GAMES.forEach(function (g) { var n = playsOf(x.st, g), s = timeOf(x, g); if (n) { total[g] = (total[g] || 0) + n; sum += n; } if (s) { time[g] = (time[g] || 0) + s; tsum += s; } }); });
+    var tchips = Object.keys(time).sort(function (a, b) { return time[b] - time[a]; }).map(function (g) { return '<span class="chip">' + esc(pageName(g)) + ' <b>' + esc(durSec(time[g])) + '</b></span>'; }).join('') || '<span class="note">—</span>';
+    var chips = Object.keys(total).sort(function (a, b) { return total[b] - total[a]; }).map(function (g) { return '<span class="chip">' + esc(pageName(g)) + ' <b>' + fmt(total[g]) + '</b></span>'; }).join('') || '<span class="note">—</span>';
+    // В списке — 20 самых активных гостей: больше времени в играх, при равенстве — больше партий
+    var act = function (x) { var t = 0, n = 0; L.GAMES.forEach(function (g) { t += timeOf(x, g); n += playsOf(x.st, g); }); return t * 1e6 + n; };
+    var rows = list.slice().sort(function (a, b) { return act(b) - act(a); }).slice(0, 20).map(function (x) {
+      var plays = 0, wins = 0, fav = '', favT = 0, secs = 0;
+      L.GAMES.forEach(function (g) { var n = playsOf(x.st, g), s = timeOf(x, g); plays += n; wins += winsOf(x.st, g); secs += s; if (s > favT || (!favT && !fav && n)) { favT = s; fav = g; } });
+      return '<tr class="guest"><td class="nm">' + esc(guestName(x)) + '</td><td>' + esc(fmtDate(x.first)) + '</td><td>' + esc(fmtDate(x.last)) + '<small>' + esc(ago(x.last)) + '</small></td><td class="n">' + x.days + '</td>' +
+        '<td class="n">' + fmt(plays) + '</td><td class="n">' + fmt(wins) + '</td><td class="n">' + esc(secs ? durSec(secs) : '—') + '</td><td>' + esc(fav ? pageName(fav) + (favT ? ' · ' + durSec(favT) : '') : '—') + '</td><td>' + esc(x.browser || '—') + '</td><td>' + esc(tr('admin.vis.src.' + (x.src || 'direct'))) + '</td></tr>';
+    }).join('');
+    return '<div class="cards"><div class="card"><b>' + fmt(list.length) + '</b><span>' + esc(tr('admin.g.count')) + '</span></div><div class="card"><b>' + fmt(sum) + '</b><span>' + esc(tr('admin.g.plays')) + '</span></div><div class="card"><b>' + esc(durSec(tsum)) + '</b><span>' + esc(tr('admin.g.time')) + '</span></div></div>' +
+      '<p class="note">' + esc(tr('admin.g.note')) + '</p>' +
+      '<h2 class="h2">' + esc(tr('admin.g.popularTime')) + '</h2><div class="chips">' + tchips + '</div>' +
+      '<h2 class="h2">' + esc(tr('admin.g.popular')) + '</h2><div class="chips">' + chips + '</div>' +
+      '<h2 class="h2">' + esc(tr('admin.g.list')) + '</h2><div class="tbl"><table><thead><tr><th>' + esc(tr('admin.vis.who')) + '</th><th>' + esc(tr('admin.vis.first')) + '</th><th>' + esc(tr('admin.vis.last')) + '</th><th class="n">' + esc(tr('admin.vis.daysCol')) + '</th><th class="n">' + esc(tr('admin.g.playsCol')) + '</th><th class="n">' + esc(tr('admin.g.winsCol')) + '</th><th class="n">' + esc(tr('admin.g.timeCol')) + '</th><th>' + esc(tr('admin.g.fav')) + '</th><th>' + esc(tr('admin.vis.browser')) + '</th><th>' + esc(tr('admin.vis.from')) + '</th></tr></thead><tbody>' +
+      (rows || '<tr><td colspan="10" class="empty">' + esc(tr('admin.g.none')) + '</td></tr>') + '</tbody></table></div>' +
+      '<h2 class="h2">' + esc(tr('admin.g.top')) + '</h2>' + guestTopHtml();
+  }
+  // Пятёрка лучших: value(x) → число или null (нет данных), asc — меньше лучше (время), show(v) — как показать
+  function topList(title, list, value, asc, show) {
+    var rows = list.map(function (x) { return { x: x, v: value(x) }; }).filter(function (r) { return r.v !== null && r.v > 0; })
+      .sort(function (a, b) { return asc ? a.v - b.v : b.v - a.v; }).slice(0, 5);
+    return '<div class="gt-card"><h3>' + esc(title) + '</h3>' + (rows.length ? '<ol>' + rows.map(function (r) { return '<li><span>' + esc(guestName(r.x)) + '</span><b>' + esc(show ? show(r.v) : fmt(r.v)) + '</b></li>'; }).join('') + '</ol>' : '<p class="note">' + esc(tr('admin.g.empty')) + '</p>') + '</div>';
+  }
+  function mmss(s) { var m = Math.floor(s / 60), r = s % 60; return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r; }
+  function guestTopHtml() {
+    var list = guestList();
+    var sections = L.GAMES.map(function (g) {
+      var parts = [topList(tr('admin.g.topTime'), list, function (x) { return timeOf(x, g); }, false, durSec), topList(tr('admin.g.topPlays'), list, function (x) { return playsOf(x.st, g); }), topList(tr('admin.g.topWins'), list, function (x) { return winsOf(x.st, g); }),
+        topList(tr('admin.g.topLosses'), list, function (x) { return Math.max(0, playsOf(x.st, g) - winsOf(x.st, g)); })];
+      if (g === 'minesweeper') ['novice', 'amateur', 'expert'].forEach(function (l) { parts.push(topList(tr('admin.g.fast', { level: tr('rating.fast.' + l) }), list, function (x) { return (x.st.ms && x.st.ms[l]) || null; }, true, mmss)); });
+      if (g === '2048' || g === 'blocks') parts.push(topList(tr('admin.g.score'), list, function (x) { return (x.st.sc && x.st.sc[g]) || null; }));
+      return '<section class="gtop"><h2 class="h2">' + esc(pageName(g)) + '</h2><div class="tops">' + parts.join('') + '</div></section>';
+    }).join('');
+    return '<p class="note">' + esc(tr('admin.g.topNote')) + '</p>' + sections;
+  }
+
   function pageName(k) { if (k === 'catalog') return tr('admin.vis.catalog'); var t = tr('games.' + k + '.title'); return t === 'games.' + k + '.title' ? k : t; }
   function visitorsHtml() {
     if (st.visError === 'nourl') return '<p class="msg bad" role="alert">' + esc(tr('admin.srv.nourl')) + '</p>';
@@ -111,7 +166,7 @@
     if (st.srvError === 'denied') return '<p class="msg bad" role="alert">' + esc(tr('admin.srv.denied')) + '</p>';
     if (!st.srv) return st.srvError ? '<p class="msg bad" role="alert">' + esc(tr('admin.srv.error')) + '</p><button type="button" class="btn" data-act="reloadSrv">' + esc(tr('admin.reload')) + '</button>' : '<p class="msg" role="status">' + esc(tr('admin.srv.loading')) + '</p>';
     var d = st.srv, c = d.counters, created = Object.keys(c.created).reduce(function (a, k) { return a + c.created[k]; }, 0);
-    var cards = [[d.conns, 'conns'], [d.rooms, 'rooms'], [created, 'created'], [c.joins, 'joins'], [c.starts, 'starts'], [c.errors + c.denied, 'errors']].map(function (x) {
+    var cards = [[d.people !== undefined ? d.people : d.conns, 'conns'], [d.rooms, 'rooms'], [created, 'created'], [c.joins, 'joins'], [c.starts, 'starts'], [c.errors + c.denied, 'errors']].map(function (x) {
       return '<div class="card"><b>' + fmt(x[0]) + '</b><span>' + esc(tr('admin.srv.' + x[1])) + '</span></div>';
     }).join('');
     var tables = d.tables.map(function (t) {
@@ -159,7 +214,7 @@
   function tabsHtml() {
     var stats = '<a class="tab ext" href="https://dash.cloudflare.com/?to=/:account/web-analytics" target="_blank" rel="noopener">' + esc(tr('admin.tab.visits')) + ' ↗</a>';
     var fresh = errorsFresh();
-    return '<div class="tabs" role="tablist">' + ['players', 'visitors', 'server', 'errors'].map(function (k) {
+    return '<div class="tabs" role="tablist">' + ['players', 'visitors', 'guests', 'server', 'errors'].map(function (k) {
       return '<button type="button" role="tab" class="tab" aria-selected="' + (st.tab === k) + '" data-tab="' + k + '">' + esc(tr('admin.tab.' + k)) + (k === 'errors' && fresh ? ' <span class="badge">' + fresh + '</span>' : '') + '</button>';
     }).join('') + stats + '</div>';
   }
@@ -193,6 +248,7 @@
     else if (st.tab === 'server') inner = tabsHtml() + serverHtml();
     else if (st.tab === 'errors') inner = tabsHtml() + errorsHtml();
     else if (st.tab === 'visitors') inner = tabsHtml() + visitorsHtml();
+    else if (st.tab === 'guests') inner = tabsHtml() + (st.vis ? guestsHtml() : visitorsHtml());
     else if (st.error === 'denied') inner = '<p class="msg bad" role="alert">' + esc(tr('admin.denied')) + '</p><button type="button" class="btn" data-act="signout">' + esc(tr('admin.signout')) + '</button>';
     else if (st.error) inner = tabsHtml() + '<p class="msg bad" role="alert">' + esc(tr('admin.error')) + '</p><button type="button" class="btn" data-act="reload">' + esc(tr('admin.reload')) + '</button>';     // вкладки «Сервер» и «Ошибки» нужны и тогда, когда список игроков не загрузился
     else if (!st.rows) inner = tabsHtml() + '<p class="msg" role="status">' + esc(tr('admin.loading')) + '</p>';
@@ -205,7 +261,7 @@
   app.addEventListener('click', function (e) {
     var b = e.target.closest('[data-act], [data-sort], [data-tab]');
     if (!b) return;
-    if (b.dataset.tab) { st.tab = b.dataset.tab; if (st.tab === 'server' || st.tab === 'errors') loadServer(false); if (st.tab === 'visitors') loadVisits(false); render(); return; }
+    if (b.dataset.tab) { st.tab = b.dataset.tab; if (st.tab === 'server' || st.tab === 'errors') loadServer(false); if (visTab()) loadVisits(false); render(); return; }
     if (b.dataset.act === 'reloadSrv') { loadServer(false); return; }
     if (b.dataset.sort) { var k = b.dataset.sort; st.dir = st.sort === k ? (st.dir === 'asc' ? 'desc' : 'asc') : (k === 'name' ? 'asc' : 'desc'); st.sort = k; render(); return; }
     if (b.dataset.act === 'signin') Cloud.signIn().then(null, function () { render(); });
@@ -216,7 +272,7 @@
   app.addEventListener('input', function (e) { if (e.target.id === 'q') { st.query = e.target.value; render(); } });
 
   setInterval(function () { if ((st.tab === 'server' || st.tab === 'errors') && !document.hidden && Cloud.getState().status === 'signedIn') loadServer(true); }, 10000);
-  setInterval(function () { if (st.tab === 'visitors' && !document.hidden && Cloud.getState().status === 'signedIn') loadVisits(true); }, 60000);
+  setInterval(function () { if (visTab() && !document.hidden && Cloud.getState().status === 'signedIn') loadVisits(true); }, 60000);
 
   var loadedFor = null;
   Cloud.onChange(function (c) {

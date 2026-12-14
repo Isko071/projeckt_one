@@ -207,3 +207,29 @@ test('посетители: гости и вошедшие по дням, ном
     assert.strictEqual(r.devices.length, 2);
   } finally { await s.close(); }
 });
+
+test('гости: статистика (партии, победы, рекорды) и время в играх приходят с отметкой посещения; чистятся и переживают запись в базу', async () => {
+  const { MemLedger } = require('../ledger');
+  const verify = async (t) => { const m = /^(.+):(.+)$/.exec(String(t)); if (!m) throw new Error('bad'); return { uid: m[1], email: m[2], emailVerified: true }; };
+  const ledger = new MemLedger();
+  let s = await startServer({ verify, ledger, ratings: false, adminEmails: ['boss@x.com'], allowedOrigins: ['https://site.example'], config: { tickMs: 50 } });
+  const visit = (body) => fetch('http://localhost:' + s.port + '/visit', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://site.example' }, body: JSON.stringify(body) });
+  const report = async () => (await fetch('http://localhost:' + s.port + '/admin/visits', { headers: { Authorization: 'Bearer boss:boss@x.com', Origin: 'https://site.example' } })).json();
+  try {
+    await visit({ d: 'guest00002', p: 'checkers', st: { p: { checkers: 5, 'bad key!': 3, tanks: -1 }, w: { 'checkers-easy': 2 }, ms: { novice: 41, expert: 'x' }, sc: { '2048': 3072, blocks: 1.5 } }, pt: { checkers: 600, durak: 'много' } });
+    await visit({ d: 'guest00002', k: 'pt', pt: { checkers: 900 } });                       // только время: не просмотр
+    await visit({ d: 'signed0001', p: '', u: 'UID9', st: { p: { checkers: 1 } }, pt: { durak: 120 } });
+    const r = await report();
+    const g = r.devices.find((x) => x.d === 'guest00002');
+    assert.deepStrictEqual(g.st, { p: { checkers: 5 }, w: { 'checkers-easy': 2 }, ms: { novice: 41 }, sc: { '2048': 3072 } });
+    assert.deepStrictEqual(g.pt, { checkers: 900 });
+    assert.strictEqual(g.views, 1, 'отправка времени — не просмотр');
+    const p = r.devices.find((x) => x.d === 'signed0001');
+    assert.strictEqual(p.st, undefined, 'у вошедших статистики гостя нет'); assert.deepStrictEqual(p.pt, { durak: 120 });
+    assert.deepStrictEqual(r.totals.time, { checkers: 900, durak: 120 });
+    await s.manager.flushVisits(); await s.close();
+    s = await startServer({ verify, ledger, ratings: false, adminEmails: ['boss@x.com'], allowedOrigins: ['https://site.example'], config: { tickMs: 50 } });
+    const r2 = await report();
+    assert.deepStrictEqual(r2.devices.find((x) => x.d === 'guest00002').pt, { checkers: 900 }, 'пережило перезапуск');
+  } finally { await s.close(); }
+});

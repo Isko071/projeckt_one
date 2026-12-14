@@ -62,12 +62,34 @@
     if (/(^|\.)bing\.com$/.test(r)) return 'bing';
     return 'other';
   }
+  // Статистика гостя для кабинета владельца (без имени и личных данных, только номер устройства): партии и победы по играм,
+  // лучшее время «Сапёра» и лучший счёт 2048 и «Блоков». Шлётся только гостями и только если сыграна хоть одна партия
+  function guestStats() {
+    var W = root.PlatformWallet, S = root.PlatformStorage;
+    if (!W || !W.records || !S) return null;
+    var r = W.records(), plays = r.plays || {};
+    if (!Object.keys(plays).length) return null;
+    return { p: plays, w: r.wins || {}, ms: S.get('game:minesweeper:best', null), sc: { '2048': S.get('game:2048:best', 0), blocks: S.get('game:blocks:best', 0) } };
+  }
+  // Время в играх: активные секунды на странице игры (вкладка видна и было нажатие за последнюю минуту), по играм, копятся в браузере
+  var PT_KEY = 'platform:playtime', PT_STEP = 5, lastInput = 0, ptSent = '';
+  function playtime() { var S = root.PlatformStorage, v = S ? S.get(PT_KEY, null) : null; return v && typeof v === 'object' ? v : {}; }
+  function sendPlaytime() {
+    var url = base(), d = device(), pt = playtime(), key = JSON.stringify(pt);
+    if (!url || !d || !root.fetch || key === '{}' || key === ptSent) return;
+    ptSent = key;
+    var cloud = root.PlatformCloud && root.PlatformCloud.getState ? root.PlatformCloud.getState() : null;
+    try { root.fetch(url + '/visit', { method: 'POST', body: JSON.stringify({ d: d, k: 'pt', pt: pt, u: cloud && cloud.user ? cloud.user.uid : '' }), headers: { 'Content-Type': 'application/json' }, keepalive: true, mode: 'cors' }).catch(function () { /* не дошло — пришлём в следующий раз */ }); } catch (e) { /* без отметки */ }
+  }
   function sendVisit(game) {
     var url = base(), d = device();
     if (!url || !d || !root.fetch) return;
     var cloud = root.PlatformCloud && root.PlatformCloud.getState ? root.PlatformCloud.getState() : null;
     var m = location.pathname.match(/\/games\/([a-z0-9-]+)\//);
-    var body = JSON.stringify(game ? { d: d, g: game, u: cloud && cloud.user ? cloud.user.uid : '' } : { d: d, p: m ? m[1] : '', u: cloud && cloud.user ? cloud.user.uid : '', s: source() });
+    var o = game ? { d: d, g: game, u: cloud && cloud.user ? cloud.user.uid : '' } : { d: d, p: m ? m[1] : '', u: cloud && cloud.user ? cloud.user.uid : '', s: source() };
+    if (!o.u) { var gs = guestStats(); if (gs) o.st = gs; }
+    var pt = playtime(); if (Object.keys(pt).length) { o.pt = pt; ptSent = JSON.stringify(pt); }
+    var body = JSON.stringify(o);
     try { root.fetch(url + '/visit', { method: 'POST', body: body, headers: { 'Content-Type': 'application/json' }, keepalive: true, mode: 'cors' }).catch(function () { /* не дошло — не страшно */ }); } catch (e) { /* без отметки */ }
   }
   // Начал партию (вызывает кошелёк при подсчёте партии): в списке устройств кабинета показываются только гости, которые сыграли хотя бы раз.
@@ -88,6 +110,18 @@
     }, 500);
     var once = function () { if (visited) return; visited = true; root.clearInterval(timer); sendVisit(); };
     root.addEventListener('pagehide', once);           // ушли со страницы раньше — отмечаем сразу
+    var gm = location.pathname.match(/\/games\/([a-z0-9-]+)\//);
+    if (gm) {
+      ['pointerdown', 'keydown', 'touchstart'].forEach(function (n) { root.addEventListener(n, function () { lastInput = Date.now(); }, { capture: true, passive: true }); });
+      root.setInterval(function () {
+        var S = root.PlatformStorage;
+        if (!S || document.visibilityState !== 'visible' || Date.now() - lastInput > 60000) return;
+        var pt = playtime(); pt[gm[1]] = (pt[gm[1]] || 0) + PT_STEP; S.set(PT_KEY, pt);
+      }, PT_STEP * 1000);
+      // ушли со страницы или свернули её — отправляем накопленное время (не чаще, чем оно меняется)
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') sendPlaytime(); });
+      root.addEventListener('pagehide', sendPlaytime);
+    }
   }
 
   root.PlatformErrorReport = { report: report, played: played };

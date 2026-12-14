@@ -49,3 +49,13 @@ details pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; ba
 .chip { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 13px; }
 .chip b { margin-left: 4px; }
 tr.guest .nm { color: var(--muted); }
+
+/* «Топ гостей»: по каждой игре несколько коротких списков */
+.tops { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.gt-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; min-width: 0; }
+.gt-card h3 { margin: 0 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.gt-card ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.gt-card li { display: flex; justify-content: space-between; gap: 6px; }
+.gt-card li span { margin-right: 6px; }
+.gt-card li b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gt-card .note { margin: 0; }

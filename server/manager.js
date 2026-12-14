@@ -102,16 +102,20 @@ class RoomManager {
     const game = typeof b.g === 'string' && /^[a-z0-9-]{1,24}$/.test(b.g) ? b.g : '';        // отметка «начал партию» (не просмотр страницы)
     const uid = typeof b.u === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(b.u) ? b.u : '';
     const src = ['google', 'yandex', 'telegram', 'vk', 'whatsapp', 'bing', 'other'].indexOf(b.s) >= 0 ? b.s : '';
+    const pt = RoomManager.cleanCounts(b.pt, 100000000);             // время в играх, секунды по играм (накоплено в браузере)
     const t = this.now(), day = new Date(t).toISOString().slice(0, 10);
     let map = this.visitDays.get(day);
     if (!map) { map = { devs: new Map(), loaded: !this.visitLedger() }; this.visitDays.set(day, map); }
     let r = map.devs.get(d);
     if (!r) { if (map.devs.size >= 5000) return; r = { f: t, l: t, v: 0, p: {}, g: {}, b: '', u: '', s: '' }; map.devs.set(d, r); }
+    if (Object.keys(pt).length) r.pt = pt;
+    if (b.k === 'pt') { if (uid) r.u = uid; map.dirty = true; return; }      // только время в играх: не просмотр страницы
     r.l = Math.max(r.l, t);
     if (game) { r.g = r.g || {}; r.g[game] = (r.g[game] || 0) + 1; }
     else { r.v++; r.p[page] = (r.p[page] || 0) + 1; }
     if (uid) r.u = uid;
     if (src && !r.s) r.s = src;
+    if (!uid && b.st && map.devs.size <= 2000) { const gs = RoomManager.cleanGuestStats(b.st); if (gs) r.st = gs; }     // статистика гостя: последняя присланная
     r.b = browserOf(ua) || r.b;
     map.dirty = true;
     // старые дни из памяти убираем (в базе они остаются)
@@ -121,7 +125,28 @@ class RoomManager {
   static mergeVisit(a, b) {
     if (!a) return b; if (!b) return a;
     const sum = (x, y) => { const o = Object.assign({}, x || {}); Object.keys(y || {}).forEach((k) => { o[k] = (o[k] || 0) + y[k]; }); return o; };
-    return { f: Math.min(a.f, b.f), l: Math.max(a.l, b.l), v: a.v + b.v, p: sum(a.p, b.p), g: sum(a.g, b.g), b: b.b || a.b, u: b.u || a.u, s: a.s || b.s };
+    const out = { f: Math.min(a.f, b.f), l: Math.max(a.l, b.l), v: a.v + b.v, p: sum(a.p, b.p), g: sum(a.g, b.g), b: b.b || a.b, u: b.u || a.u, s: a.s || b.s };
+    const st = (b.l >= a.l ? b.st || a.st : a.st || b.st);         // статистика гостя — самая свежая
+    if (st) out.st = st;
+    const pt = (b.l >= a.l ? b.pt || a.pt : a.pt || b.pt);         // время в играх — копится в браузере, берём самое свежее
+    if (pt) out.pt = pt;
+    return out;
+  }
+  static cleanCounts(o, max) {
+    const out = {};
+    if (o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).slice(0, 30).forEach((k) => { const v = o[k]; if (/^[a-z0-9-]{1,40}$/.test(k) && Number.isInteger(v) && v > 0) out[k] = Math.min(v, max); });
+    return out;
+  }
+  // Статистика гостя из браузера: только числа, ограниченные по размеру (документ дня в базе не должен разрастаться)
+  static cleanGuestStats(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const int = (v, max) => (Number.isInteger(v) && v >= 0 ? Math.min(v, max) : 0);
+    const counts = (o) => { const out = {}; if (o && typeof o === 'object' && !Array.isArray(o)) Object.keys(o).slice(0, 30).forEach((k) => { if (/^[a-z0-9-]{1,40}$/.test(k)) { const v = int(o[k], 10000000); if (v) out[k] = v; } }); return out; };
+    const p = counts(raw.p);
+    if (!Object.keys(p).length) return null;
+    const ms = {}; ['novice', 'amateur', 'expert'].forEach((k) => { const v = raw.ms && raw.ms[k]; if (Number.isInteger(v) && v > 0 && v < 6000) ms[k] = v; });
+    const sc = {}; ['2048', 'blocks'].forEach((k) => { const v = int(raw.sc && raw.sc[k], 50000000); if (v) sc[k] = v; });
+    return { p, w: counts(raw.w), ms, sc };
   }
   async loadVisitDay(day) {
     const ledger = this.visitLedger();
@@ -171,8 +196,8 @@ class RoomManager {
       byDay.push(row);
     }
     // Список устройств: все вошедшие и только те гости, кто сыграл хотя бы одну партию (остальные гости — только в цифрах totals и по дням)
-    const all = Array.from(devs.entries()).map(([d, r]) => ({ d, first: r.f, last: r.l, days: r.days, views: r.v, pages: r.p, games: r.g || {}, plays: Object.keys(r.g || {}).reduce((a, k) => a + r.g[k], 0), browser: r.b, uid: r.u, src: r.s }));
-    const totals = { day: { devices: 0, guests: 0, signed: 0, players: 0, fresh: 0, back: 0 }, week: { devices: 0, players: 0 }, sources: {}, pages: {}, games: {} };
+    const all = Array.from(devs.entries()).map(([d, r]) => ({ d, first: r.f, last: r.l, days: r.days, views: r.v, pages: r.p, games: r.g || {}, plays: Object.keys(r.g || {}).reduce((a, k) => a + r.g[k], 0), browser: r.b, uid: r.u, src: r.s, st: r.u ? undefined : r.st, pt: r.pt || {} }));
+    const totals = { day: { devices: 0, guests: 0, signed: 0, players: 0, fresh: 0, back: 0 }, week: { devices: 0, players: 0 }, sources: {}, pages: {}, games: {}, time: {} };
     all.forEach((x) => {
       if (t - x.last < 86400000) { const k = totals.day; k.devices++; if (x.uid) k.signed++; else k.guests++; if (x.plays) k.players++; }
       if (t - x.first < 86400000) totals.day.fresh++;
@@ -181,9 +206,10 @@ class RoomManager {
         const s = x.src || 'direct'; totals.sources[s] = (totals.sources[s] || 0) + 1;
         Object.keys(x.pages).forEach((k) => { totals.pages[k] = (totals.pages[k] || 0) + x.pages[k]; });
         Object.keys(x.games).forEach((k) => { totals.games[k] = (totals.games[k] || 0) + x.games[k]; });
+        Object.keys(x.pt).forEach((k) => { totals.time[k] = (totals.time[k] || 0) + x.pt[k]; });
       }
     });
-    const devices = all.filter((x) => x.uid || x.plays > 0).sort((a, b) => b.last - a.last).slice(0, 500);
+    const devices = all.filter((x) => x.uid || x.plays > 0 || x.st || Object.keys(x.pt).length).sort((a, b) => b.last - a.last).slice(0, 500);
     return { now: t, days: byDay, totals, devices };
   }
 
@@ -196,6 +222,7 @@ class RoomManager {
     const t = this.now();
     return {
       now: t, startedAt: this.startedAt, uptimeMs: t - this.startedAt, rooms: this.rooms.size, conns: this.conns.size,
+      people: new Set(Array.from(this.conns).map((c) => c.uid).filter(Boolean)).size,      // разных людей онлайн (у одного может быть несколько вкладок)
       counters: JSON.parse(JSON.stringify(this.counters)), tables, events: this.events.slice().reverse(),
       clientErrors: Array.from(this.clientErrors.values()).sort((a, b) => b.last - a.last).slice(0, 100)
     };
